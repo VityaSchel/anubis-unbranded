@@ -3,6 +3,7 @@ package localization
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -55,6 +56,7 @@ func NewLocalizationService() *LocalizationService {
 				loadedAny = true
 			}
 		}
+		loadOverlay(bundle)
 
 		if !loadedAny {
 			// If no files were loaded successfully, create minimal service
@@ -116,10 +118,12 @@ type SimpleLocalizer struct {
 	Localizer *i18n.Localizer
 }
 
-// T provides a concise way to localize messages
+// T provides a concise way to localize messages. A message missing from the
+// matched language falls back to English.
 func (sl *SimpleLocalizer) T(messageID string) string {
-	s, err := sl.Localizer.Localize(&i18n.LocalizeConfig{MessageID: messageID})
-	if err == nil {
+	s, tag, err := sl.Localizer.LocalizeWithTag(&i18n.LocalizeConfig{MessageID: messageID})
+	var notFound *i18n.MessageNotFoundErr
+	if err == nil || (errors.As(err, &notFound) && tag != language.Und) {
 		return s
 	} else {
 		return messageID
